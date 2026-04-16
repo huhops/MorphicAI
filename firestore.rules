@@ -1,0 +1,97 @@
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: /users/{userId}/uploaded_faces/{faceId}
+// Document ID: faceId (UUID)
+// Fields:
+//   - id: string (required) - unique face ID
+//   - url: string (required) - Data URL or Storage URL of the image
+//   - timestamp: number (required) - upload time
+//   - uid: string (required) - user owner ID
+//
+// Collection: /users/{userId}/blended_history/{blendId}
+// Document ID: blendId (UUID)
+// Fields:
+//   - id: string (required) - unique blend ID
+//   - url: string (required) - resulting blended image URL
+//   - face1Id: string (required) - ID of first face
+//   - face2Id: string (required) - ID of second face
+//   - blendRatio: number (required) - ratio used
+//   - features: map (required) - enabled features (eyes, nose, etc.)
+//   - timestamp: number (required) - creation time
+//   - uid: string (required) - user owner ID
+//
+// ===============================================================
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function uidMatchesAuth() {
+      return request.resource.data.uid == request.auth.uid;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function isValidUrl(url) {
+      return url is string && (url.matches("^data:image/.*") || url.matches("^https://.*"));
+    }
+
+    // ===============================================================
+    // Validation Logic
+    // ===============================================================
+    
+    function isValidUploadedFace(data) {
+      return data.id is string && data.id.size() > 0 &&
+             isValidUrl(data.url) && data.url.size() < 1048576 && // Limit data URL size roughly
+             data.timestamp is number &&
+             data.uid == request.auth.uid;
+    }
+
+    function isValidBlendedResult(data) {
+      return data.id is string && data.id.size() > 0 &&
+             isValidUrl(data.url) &&
+             data.face1Id is string &&
+             data.face2Id is string &&
+             data.blendRatio is number && data.blendRatio >= 0 && data.blendRatio <= 1 &&
+             data.features is map &&
+             data.timestamp is number &&
+             data.uid == request.auth.uid;
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      
+      match /uploaded_faces/{faceId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && hasRequiredFields(['id', 'url', 'timestamp', 'uid']) && isValidUploadedFace(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+      
+      match /blended_history/{blendId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && hasRequiredFields(['id', 'url', 'face1Id', 'face2Id', 'blendRatio', 'features', 'timestamp', 'uid']) && isValidBlendedResult(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+    }
+    
+    // Default deny ALL
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

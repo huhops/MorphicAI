@@ -1,0 +1,68 @@
+{
+  "entities": {
+    "UploadedFace": {
+      "title": "UploadedFace",
+      "description": "Information about a face image uploaded by the user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "url": { "type": "string", "format": "uri" },
+        "timestamp": { "type": "number" },
+        "uid": { "type": "string" }
+      },
+      "required": ["id", "url", "timestamp", "uid"]
+    },
+    "BlendedResult": {
+      "title": "BlendedResult",
+      "description": "Metadata for a face blend operation and its resulting image.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "url": { "type": "string", "format": "uri" },
+        "face1Id": { "type": "string" },
+        "face2Id": { "type": "string" },
+        "blendRatio": { "type": "number" },
+        "features": {
+          "type": "object",
+          "properties": {
+            "eyes": { "type": "boolean" },
+            "nose": { "type": "boolean" },
+            "mouth": { "type": "boolean" },
+            "skin": { "type": "boolean" },
+            "hair": { "type": "boolean" }
+          }
+        },
+        "timestamp": { "type": "number" },
+        "uid": { "type": "string" }
+      },
+      "required": ["id", "url", "face1Id", "face2Id", "blendRatio", "features", "timestamp", "uid"]
+    },
+    "Character": {
+      "title": "Character",
+      "description": "A character profile containing multiple images of the same person.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "images": { "type": "array", "items": { "type": "string" } },
+        "timestamp": { "type": "number" },
+        "uid": { "type": "string" }
+      },
+      "required": ["id", "name", "images", "timestamp", "uid"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/uploaded_faces/{faceId}": {
+      "schema": "UploadedFace",
+      "description": "Collection of user-uploaded face images."
+    },
+    "/users/{userId}/blended_history/{blendId}": {
+      "schema": "BlendedResult",
+      "description": "Collection of previously blended results for the user."
+    },
+    "/users/{userId}/characters/{characterId}": {
+      "schema": "Character",
+      "description": "Collection of person-specific character profiles for consistent synthesis."
+    }
+  }
+}
